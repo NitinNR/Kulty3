@@ -649,6 +649,56 @@ Then confirm delivery: Razorpay Dashboard → Webhooks → the endpoint should s
 
 ---
 
+## Venue Opening/Closing Hours (Venue Owner + Admin)
+
+### Feature
+Venue owners can now set per-day opening and closing times for their venues (12-hour AM/PM format), mark specific days as closed. Only venue owners can edit hours for their own venues (not staff). Admins can also set hours when creating/editing venues.
+
+### Changes
+
+**Backend**
+- **`backend/src/models/Venue.js`** - `operatingHours` schema already supported per-day `open`/`close`; confirmed compatible. No changes needed (schema already flexible).
+- **`backend/src/routes/venues.js`** - `operatingHours` is already included in `VENUE_CONTENT_FIELDS`, so venue owners/admins can update it via PUT. No changes needed.
+
+**Frontend**
+- **`frontend/src/pages/venue/VenueSettingsPage.jsx`**
+  - Added per-day operating hours UI for venue owners (only visible to owners). Owners can set different hours per day (Mon-Sun), choose from 12-hour AM/PM dropdowns, and mark days as closed.
+  - Hours are saved along with venue details via `updateVenue`.
+- **`frontend/src/pages/admin/AdminVenuesPage.jsx`**
+  - Added operating hours configuration in both Add Venue and Edit Venue modals for admins.
+  - Admins can set per-day hours with 12-hour format and mark days as closed.
+
+### Notes
+- Venue creation by venue owners happens via the Apply Venue flow, not directly from the owner panel - owners can only edit existing venues they own/manage. Hours can be configured after venue exists.
+- Staff members cannot edit operating hours (only venue owners have permission; UI restricted to `isOwner`).
+- Default closing time is 10:30 PM when not explicitly set.
+
+---
+
+## Venue Entry Time Display on Venue Detail Page
+
+### Feature
+Added prominent display of venue opening hours and last entry time on the venue detail page so members know when they can enter.
+
+### Changes
+
+**Frontend**
+- **`frontend/src/pages/user/VenueDetailPage.jsx`**
+  - Added "Last entry before X PM" badge in hero section for open days (highlighted in gold)
+  - Added "Closed today" badge for closed days
+  - Added new "Opening Hours" section showing full week schedule with today's hours highlighted
+  - Added highlighted warning box showing "Last entry allowed before X — Closing time may be different" to clarify the distinction between last entry and closing time
+  - Defaults to 10:30 PM as last entry time if not specified
+
+### Notes
+- The "last entry" is shown based on the venue's closing time, but clearly labeled as different from closing time to avoid confusion as requested
+- Display is in 12-hour AM/PM format
+
+### Build Status
+✅ Frontend changes applied
+
+---
+
 ## Homepage Hero Events Stat — Shows Total Event Count, Not Just Upcoming
 
 ### Issue

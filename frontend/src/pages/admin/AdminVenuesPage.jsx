@@ -7,9 +7,35 @@ import { Pagination } from '../../components/common/Pagination';
 
 const CATEGORIES = ['restaurant', 'club', 'cafe'];
 
+const DAYS = [
+  { key: 'monday', label: 'Monday' },
+  { key: 'tuesday', label: 'Tuesday' },
+  { key: 'wednesday', label: 'Wednesday' },
+  { key: 'thursday', label: 'Thursday' },
+  { key: 'friday', label: 'Friday' },
+  { key: 'saturday', label: 'Saturday' },
+  { key: 'sunday', label: 'Sunday' },
+];
+
+const HOURS = Array.from({ length: 24 }, (_, i) => {
+  const hour = i % 12 || 12;
+  const ampm = i < 12 ? 'AM' : 'PM';
+  return { value: `${String(i).padStart(2, '0')}:00`, label: `${hour}:00 ${ampm}` };
+});
+
+HOURS.push({ value: '22:30', label: '10:30 PM' });
+
 const EMPTY_FORM = {
   name: '', description: '', category: 'restaurant', address: '', city: '',
   cashbackPercentage: 0, status: 'active', ownerId: '',
+};
+
+const getDefaultOperatingHours = () => {
+  const hours = {};
+  DAYS.forEach((d) => {
+    hours[d.key] = { open: '09:00', close: '22:30', closed: false };
+  });
+  return hours;
 };
 
 export const AdminVenuesPage = () => {
@@ -24,6 +50,7 @@ export const AdminVenuesPage = () => {
   const [form,    setForm]    = useState(EMPTY_FORM);
   const [saving,  setSaving]  = useState(false);
   const [editId,  setEditId]  = useState(null);
+  const [operatingHours, setOperatingHours] = useState(getDefaultOperatingHours());
   const navigate = useNavigate();
 
   const load = async (pg = 1, q = '', lim = limit) => {
@@ -50,7 +77,7 @@ export const AdminVenuesPage = () => {
     return () => clearTimeout(t);
   }, [page, search, limit]);
 
-  const openAdd  = () => { setForm(EMPTY_FORM); setEditId(null); setModal('add'); };
+  const openAdd  = () => { setForm(EMPTY_FORM); setEditId(null); setOperatingHours(getDefaultOperatingHours()); setModal('add'); };
   const openEdit = (venue) => {
     setForm({
       name: venue.name || '', description: venue.description || '',
@@ -58,6 +85,11 @@ export const AdminVenuesPage = () => {
       city: venue.city || '', cashbackPercentage: venue.cashbackPercentage || 0,
       status: venue.status || 'active', ownerId: venue.ownerId?._id || venue.ownerId || '',
     });
+    const defaultHours = {};
+    DAYS.forEach((d) => {
+      defaultHours[d.key] = venue.operatingHours?.[d.key] || { open: '09:00', close: '22:30', closed: false };
+    });
+    setOperatingHours(defaultHours);
     setEditId(venue._id);
     setModal('edit');
   };
@@ -66,12 +98,13 @@ export const AdminVenuesPage = () => {
     if (!form.name.trim()) return;
     setSaving(true);
     try {
+      const payload = { ...form, operatingHours };
       if (modal === 'add') {
-        const res = await createVenue(form);
+        const res = await createVenue(payload);
         setVenues((prev) => [res.data, ...prev]);
         setTotal((t) => t + 1);
       } else {
-        const res = await updateVenue(editId, form);
+        const res = await updateVenue(editId, payload);
         setVenues((prev) => prev.map((v) => (v._id === editId ? res.data : v)));
       }
       setModal(null);
@@ -248,6 +281,70 @@ export const AdminVenuesPage = () => {
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
+              </div>
+
+              <div className="pt-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Opening & Closing Hours</label>
+                <div className="space-y-2">
+                  {DAYS.map((day) => {
+                    const hours = operatingHours[day.key] || { open: '09:00', close: '22:00', closed: false };
+                    return (
+                      <div key={day.key} className="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-700">{day.label}</span>
+                          <label className="flex items-center gap-1.5 text-xs text-gray-600">
+                            <input
+                              type="checkbox"
+                              checked={!!hours.closed}
+                              onChange={(e) =>
+                                setOperatingHours((prev) => ({
+                                  ...prev,
+                                  [day.key]: { ...hours, closed: e.target.checked },
+                                }))
+                              }
+                              className="rounded border-gray-300"
+                            />
+                            Closed
+                          </label>
+                        </div>
+                        {!hours.closed && (
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={hours.open}
+                              onChange={(e) =>
+                                setOperatingHours((prev) => ({
+                                  ...prev,
+                                  [day.key]: { ...hours, open: e.target.value },
+                                }))
+                              }
+                              className="flex-1 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white"
+                            >
+                              {HOURS.map((h) => (
+                                <option key={`open-${day.key}-${h.value}`} value={h.value}>{h.label}</option>
+                              ))}
+                            </select>
+                            <span className="text-gray-400 text-sm">to</span>
+                            <select
+                              value={hours.close}
+                              onChange={(e) =>
+                                setOperatingHours((prev) => ({
+                                  ...prev,
+                                  [day.key]: { ...hours, close: e.target.value },
+                                }))
+                              }
+                              className="flex-1 px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white"
+                            >
+                              {HOURS.map((h) => (
+                                <option key={`close-${day.key}-${h.value}`} value={h.value}>{h.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {hours.closed && <span className="text-xs text-gray-400 italic">Closed all day</span>}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

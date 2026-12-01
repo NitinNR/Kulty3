@@ -138,6 +138,18 @@ const SimilarCard = ({ venue, onClick }) => {
   );
 };
 
+const formatTime12h = (time24) => {
+  if (!time24) return '';
+  const [hStr, mStr] = time24.split(':');
+  let h = parseInt(hStr, 10);
+  const m = mStr || '00';
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+};
+
+const getTodayKey = () => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export const VenueDetailPage = () => {
   const { id }      = useParams();
@@ -237,6 +249,9 @@ export const VenueDetailPage = () => {
   const realImages = venue.images?.filter(Boolean) || [];
   const atmo       = Array.from({ length: 5 }, (_, i) => realImages[i] || null);
   const venueBenefits = (venue.memberBenefits || []).filter(Boolean);
+  const todayKey   = getTodayKey();
+  const todayHours = venue.operatingHours?.[todayKey];
+  const lastEntryTime = todayHours?.closed ? null : (todayHours?.close ? todayHours.close : '22:30');
 
   return (
     <div className="min-h-screen pb-20 md:pb-0" style={{ backgroundColor: T.bg }}>
@@ -295,6 +310,18 @@ export const VenueDetailPage = () => {
                   {tag}
                 </span>
               ))}
+              {!todayHours?.closed && lastEntryTime && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.9)', color: '#000', backdropFilter: 'blur(4px)' }}>
+                  Last entry before {formatTime12h(lastEntryTime)}
+                </span>
+              )}
+              {todayHours?.closed && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full"
+                  style={{ backgroundColor: 'rgba(239,68,68,0.9)', color: '#fff', backdropFilter: 'blur(4px)' }}>
+                  Closed today
+                </span>
+              )}
             </div>
 
             {/* Venue name */}
@@ -334,6 +361,59 @@ export const VenueDetailPage = () => {
               `${venue.name} is an exclusive ${venue.category} destination${venue.city ? ` in ${venue.city}` : ''}, offering an unparalleled experience for Kulty members. Discover curated moments and premium service with every visit.`}
           </p>
         </section>
+
+        {/* ── Operating Hours & Entry Info ────────────── */}
+        {(venue.operatingHours || todayHours) && (
+          <section>
+            <div className="rounded-2xl p-5 md:p-6"
+              style={{ backgroundColor: T.card, border: `1px solid ${T.border}` }}>
+              <div className="flex items-center gap-2.5 mb-4">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.15)' }}>
+                  <span className="text-base">⏰</span>
+                </div>
+                <h2 className="text-base font-bold text-white">Opening Hours</h2>
+              </div>
+              {!todayHours?.closed && lastEntryTime && (
+                <div className="mb-4 p-3 rounded-xl flex items-center gap-2"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.1)', border: `1px solid rgba(245,158,11,0.3)` }}>
+                  <span className="text-sm">⚠️</span>
+                  <p className="text-sm text-white">
+                    <span className="font-semibold" style={{ color: T.gold }}>Last entry allowed before {formatTime12h(lastEntryTime)}</span> — Closing time may be different
+                  </p>
+                </div>
+              )}
+              <div className="space-y-2">
+                {[
+                  { key: 'monday', label: 'Monday' },
+                  { key: 'tuesday', label: 'Tuesday' },
+                  { key: 'wednesday', label: 'Wednesday' },
+                  { key: 'thursday', label: 'Thursday' },
+                  { key: 'friday', label: 'Friday' },
+                  { key: 'saturday', label: 'Saturday' },
+                  { key: 'sunday', label: 'Sunday' },
+                ].map((day) => {
+                  const h = venue.operatingHours?.[day.key];
+                  const isToday = day.key === todayKey;
+                  return (
+                    <div key={day.key} className="flex items-center justify-between py-1.5">
+                      <span className={`text-sm ${isToday ? 'font-semibold text-white' : 'text-gray-400'}`}>
+                        {day.label}{isToday && ' (Today)'}
+                      </span>
+                      {h?.closed ? (
+                        <span className="text-sm text-red-400">Closed</span>
+                      ) : (
+                        <span className={`text-sm ${isToday ? 'text-white' : 'text-gray-300'}`}>
+                          {formatTime12h(h?.open || '09:00')} - {formatTime12h(h?.close || '22:30')}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── Member Benefits at this Venue ─────────────── */}
         <section>

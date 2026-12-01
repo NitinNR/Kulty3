@@ -11,6 +11,25 @@ import { Spinner } from '../../components/common/Spinner';
 const CATEGORIES = ['restaurant', 'club', 'cafe'];
 const MAX_PHOTOS = 5;
 
+const DAYS = [
+  { key: 'monday', label: 'Monday' },
+  { key: 'tuesday', label: 'Tuesday' },
+  { key: 'wednesday', label: 'Wednesday' },
+  { key: 'thursday', label: 'Thursday' },
+  { key: 'friday', label: 'Friday' },
+  { key: 'saturday', label: 'Saturday' },
+  { key: 'sunday', label: 'Sunday' },
+];
+
+const HOURS = Array.from({ length: 24 }, (_, i) => {
+  const hour = i % 12 || 12;
+  const ampm = i < 12 ? 'AM' : 'PM';
+  return { value: `${String(i).padStart(2, '0')}:00`, label: `${hour}:00 ${ampm}` };
+});
+
+// Add 10:30 PM option
+HOURS.push({ value: '22:30', label: '10:30 PM' });
+
 // Compress a File to a base64 JPEG (max 1200px, 80% quality)
 const compressToBase64 = (file) =>
   new Promise((resolve) => {
@@ -42,6 +61,7 @@ export const VenueSettingsPage = () => {
   const [isOwner, setIsOwner]               = useState(false);
   const [benefitInput, setBenefitInput]     = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [operatingHours, setOperatingHours] = useState({});
   const photoInputRef = useRef(null);
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -65,6 +85,11 @@ export const VenueSettingsPage = () => {
             images:             v.images || [],
             memberBenefits:     v.memberBenefits || [],
           });
+          const defaultHours = {};
+          DAYS.forEach((d) => {
+            defaultHours[d.key] = v.operatingHours?.[d.key] || { open: '09:00', close: '22:30', closed: false };
+          });
+          setOperatingHours(defaultHours);
         }
       })
       .catch(console.error)
@@ -75,7 +100,7 @@ export const VenueSettingsPage = () => {
     setSaveError('');
     setSaving(true);
     try {
-      const res = await updateVenue(venue._id, form);
+      const res = await updateVenue(venue._id, { ...form, operatingHours });
       setVenue(res.data);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -260,6 +285,89 @@ export const VenueSettingsPage = () => {
             {saving ? <><Spinner size="sm" /> Saving...</> : 'Save Changes'}
           </button>
         </div>
+
+        {/* ════════════════════════════════════════════
+            OPERATING HOURS
+        ════════════════════════════════════════════ */}
+        {isOwner && (
+          <div className="bg-white rounded-2xl shadow-sm p-6">
+            <div className="flex items-start justify-between mb-1">
+              <h2 className="text-base font-bold text-gray-900">Opening & Closing Hours</h2>
+            </div>
+            <p className="text-xs text-gray-400 mb-5">
+              Set different opening and closing times for each day. You can mark days as closed.
+            </p>
+
+            <div className="space-y-3">
+              {DAYS.map((day) => {
+                const hours = operatingHours[day.key] || { open: '09:00', close: '22:00', closed: false };
+                return (
+                  <div key={day.key} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 p-3 bg-gray-50 rounded-xl">
+                    <div className="w-24 font-medium text-sm text-gray-700">{day.label}</div>
+                    <div className="flex items-center gap-2 flex-1 flex-wrap">
+                      <label className="flex items-center gap-1.5 text-xs text-gray-600">
+                        <input
+                          type="checkbox"
+                          checked={!!hours.closed}
+                          onChange={(e) =>
+                            setOperatingHours((prev) => ({
+                              ...prev,
+                              [day.key]: { ...hours, closed: e.target.checked },
+                            }))
+                          }
+                          className="rounded border-gray-300"
+                        />
+                        Closed
+                      </label>
+                      {!hours.closed && (
+                        <>
+                          <select
+                            value={hours.open}
+                            onChange={(e) =>
+                              setOperatingHours((prev) => ({
+                                ...prev,
+                                [day.key]: { ...hours, open: e.target.value },
+                              }))
+                            }
+                            className="px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white"
+                          >
+                            {HOURS.map((h) => (
+                              <option key={`open-${day.key}-${h.value}`} value={h.value}>{h.label}</option>
+                            ))}
+                          </select>
+                          <span className="text-gray-400 text-sm">to</span>
+                          <select
+                            value={hours.close}
+                            onChange={(e) =>
+                              setOperatingHours((prev) => ({
+                                ...prev,
+                                [day.key]: { ...hours, close: e.target.value },
+                              }))
+                            }
+                            className="px-2 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white"
+                          >
+                            {HOURS.map((h) => (
+                              <option key={`close-${day.key}-${h.value}`} value={h.value}>{h.label}</option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                      {hours.closed && <span className="text-xs text-gray-400 italic">Closed all day</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="mt-5 w-full py-3 bg-gray-900 text-white rounded-xl font-semibold hover:bg-gray-800 disabled:opacity-50 transition flex items-center justify-center gap-2"
+            >
+              {saving ? <><Spinner size="sm" /> Saving...</> : 'Save Operating Hours'}
+            </button>
+          </div>
+        )}
 
         {/* ════════════════════════════════════════════
             ATMOSPHERE PHOTOS
