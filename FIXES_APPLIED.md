@@ -1,5 +1,19 @@
 # 🔧 Fixes Applied
 
+## Mobile bottom navigation not sticking to the viewport
+
+### Problem
+On mobile, the bottom nav (`.fixed bottom-0`) appeared at the *end of the page content* instead of staying pinned to the bottom of the screen while scrolling. Root cause: the page transition wrapper (`frontend/src/App.jsx` → `.page-transition`) uses `animation: pageIn ... both`. With `fill-mode: both`, the finished animation leaves a non-`none` `transform` + `filter` on the wrapper. A non-`none` `transform`/`filter` on an ancestor establishes a containing block for `position: fixed` descendants, so the nav was positioned relative to the tall page wrapper (end of page) rather than the viewport.
+
+### Fix
+- **`frontend/src/index.css`** — changed the `to` keyframe of both `pageIn` and `pageInDetail` from `transform: translateY(0)` / `filter: blur(0)` to `transform: none` / `filter: none`, so no containing block lingers after the entrance animation.
+- **`frontend/src/components/layout/BottomNav.jsx`** — render the nav via `createPortal(..., document.body)` so it always mounts under `<body>`, immune to any transformed/filtered ancestor. Also raised to `z-50` and added `paddingBottom: env(safe-area-inset-bottom, 0px)` for notched devices.
+
+### Build Status
+Frontend-only; verified source changes.
+
+---
+
 ## Block member login for venue-partner accounts (`intentRole`)
 
 ### Problem
@@ -646,6 +660,77 @@ Then confirm delivery: Razorpay Dashboard → Webhooks → the endpoint should s
 
 ### Build Status
 ✅ **Frontend build successful · Backend syntax check passed · Live webhook verification test passed**
+
+---
+
+## Venue Opening/Closing Hours (Venue Owner + Admin)
+
+### Feature
+Venue owners can now set per-day opening and closing times for their venues (12-hour AM/PM format), mark specific days as closed. Only venue owners can edit hours for their own venues (not staff). Admins can also set hours when creating/editing venues.
+
+### Changes
+
+**Backend**
+- **`backend/src/models/Venue.js`** - `operatingHours` schema already supported per-day `open`/`close`; confirmed compatible. No changes needed (schema already flexible).
+- **`backend/src/routes/venues.js`** - `operatingHours` is already included in `VENUE_CONTENT_FIELDS`, so venue owners/admins can update it via PUT. No changes needed.
+
+**Frontend**
+- **`frontend/src/pages/venue/VenueSettingsPage.jsx`**
+  - Added per-day operating hours UI for venue owners (only visible to owners). Owners can set different hours per day (Mon-Sun), choose from 12-hour AM/PM dropdowns, and mark days as closed.
+  - Hours are saved along with venue details via `updateVenue`.
+- **`frontend/src/pages/admin/AdminVenuesPage.jsx`**
+  - Added operating hours configuration in both Add Venue and Edit Venue modals for admins.
+  - Admins can set per-day hours with 12-hour format and mark days as closed.
+
+### Notes
+- Venue creation by venue owners happens via the Apply Venue flow, not directly from the owner panel - owners can only edit existing venues they own/manage. Hours can be configured after venue exists.
+- Staff members cannot edit operating hours (only venue owners have permission; UI restricted to `isOwner`).
+- Default closing time is 10:30 PM when not explicitly set.
+
+---
+
+## Venue Entry Time Display on Venue Detail Page
+
+### Feature
+Added prominent display of venue opening hours and last entry time on the venue detail page so members know when they can enter.
+
+### Changes
+
+**Frontend**
+- **`frontend/src/pages/user/VenueDetailPage.jsx`**
+  - Added "Last entry before X PM" badge in hero section for open days (highlighted in gold)
+  - Added "Closed today" badge for closed days
+  - Added new "Opening Hours" section showing full week schedule with today's hours highlighted
+  - Added highlighted warning box showing "Last entry allowed before X — Closing time may be different" to clarify the distinction between last entry and closing time
+  - Defaults to 10:30 PM as last entry time if not specified
+
+### Notes
+- The "last entry" is shown based on the venue's closing time, but clearly labeled as different from closing time to avoid confusion as requested
+- Display is in 12-hour AM/PM format
+
+---
+
+## Venue Card & Details - Hours Label + Collapsible + Long-Press Popup
+
+### Feature
+Added operating hours visibility on venue cards and enhanced details page with collapsible hours and Apple Calendar style long-press popup.
+
+### Changes
+
+**Frontend**
+- **`frontend/src/pages/user/HomePage.jsx` (VenueCard)**
+  - Added "Open • Last entry before X PM" or "Closed today" label on each venue card based on today's operating hours
+  - Shows today's open/close times below the label
+  - Defaults to 10:30 PM as closing/last entry if not set
+- **`frontend/src/pages/user/VenueDetailPage.jsx`**
+  - Opening Hours section now collapsible (click "View all days" to expand full week)
+  - Shows today's hours with last entry clearly indicated by default
+  - Added "Hold to see hours by day" row with long-press (500ms) to open Apple Calendar style popup
+  - Popup has scrollable day selector on left and time display on right, showing open/close times per selected day
+  - Hero badges also show "Last entry before X PM" / "Closed today"
+
+### Build Status
+✅ Frontend changes applied
 
 ---
 

@@ -138,6 +138,18 @@ const SimilarCard = ({ venue, onClick }) => {
   );
 };
 
+const formatTime12h = (time24) => {
+  if (!time24) return '';
+  const [hStr, mStr] = time24.split(':');
+  let h = parseInt(hStr, 10);
+  const m = mStr || '00';
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+};
+
+const getTodayKey = () => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export const VenueDetailPage = () => {
   const { id }      = useParams();
@@ -149,6 +161,8 @@ export const VenueDetailPage = () => {
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState('');
   const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [showHoursPopup, setShowHoursPopup] = useState(false);
+  const [selectedDayKey, setSelectedDayKey] = useState(getTodayKey());
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -237,6 +251,19 @@ export const VenueDetailPage = () => {
   const realImages = venue.images?.filter(Boolean) || [];
   const atmo       = Array.from({ length: 5 }, (_, i) => realImages[i] || null);
   const venueBenefits = (venue.memberBenefits || []).filter(Boolean);
+  const todayKeyInit = getTodayKey();
+  const todayHours = venue.operatingHours?.[todayKeyInit];
+  const lastEntryTime = todayHours?.closed ? null : (todayHours?.close ? todayHours.close : '22:30');
+
+  const DAYS_LIST = [
+    { key: 'sunday', label: 'Sunday' },
+    { key: 'monday', label: 'Monday' },
+    { key: 'tuesday', label: 'Tuesday' },
+    { key: 'wednesday', label: 'Wednesday' },
+    { key: 'thursday', label: 'Thursday' },
+    { key: 'friday', label: 'Friday' },
+    { key: 'saturday', label: 'Saturday' },
+  ];
 
   return (
     <div className="min-h-screen pb-20 md:pb-0" style={{ backgroundColor: T.bg }}>
@@ -295,6 +322,18 @@ export const VenueDetailPage = () => {
                   {tag}
                 </span>
               ))}
+              {cat === 'club' && !todayHours?.closed && lastEntryTime && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.9)', color: '#000', backdropFilter: 'blur(4px)' }}>
+                  Last entry before {formatTime12h(lastEntryTime)}
+                </span>
+              )}
+              {todayHours?.closed && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full"
+                  style={{ backgroundColor: 'rgba(239,68,68,0.9)', color: '#fff', backdropFilter: 'blur(4px)' }}>
+                  Closed today
+                </span>
+              )}
             </div>
 
             {/* Venue name */}
@@ -316,6 +355,11 @@ export const VenueDetailPage = () => {
                 <span className="text-white font-semibold">{rating}</span>
                 <span style={{ color: '#888' }}>({reviews} reviews)</span>
               </div>
+              {cat === 'club' && !todayHours?.closed && lastEntryTime && (
+                <div className="flex items-center gap-1.5 text-sm">
+                  <span className="font-semibold" style={{ color: T.gold }}>Last entry before {formatTime12h(lastEntryTime)}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -334,6 +378,111 @@ export const VenueDetailPage = () => {
               `${venue.name} is an exclusive ${venue.category} destination${venue.city ? ` in ${venue.city}` : ''}, offering an unparalleled experience for Kulty members. Discover curated moments and premium service with every visit.`}
           </p>
         </section>
+
+        {/* ── Operating Hours & Entry Info ────────────── */}
+        {(venue.operatingHours || todayHours) && (
+          <section>
+            <div className="rounded-2xl p-5 md:p-6"
+              style={{ backgroundColor: T.card, border: `1px solid ${T.border}` }}>
+              <div className="flex items-center gap-2.5 mb-4">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.15)' }}>
+                  <span className="text-base">⏰</span>
+                </div>
+                <h2 className="text-base font-bold text-white">Opening Hours</h2>
+              </div>
+              <div
+                className="mb-4 p-3 rounded-xl cursor-pointer select-none"
+                style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: `1px solid ${T.border}` }}
+                onTouchStart={(e) => {
+                  const t = setTimeout(() => {
+                    setSelectedDayKey(getTodayKey());
+                    setShowHoursPopup(true);
+                  }, 500);
+                  e.currentTarget.dataset.pressTimer = t;
+                }}
+                onTouchEnd={(e) => {
+                  clearTimeout(e.currentTarget.dataset.pressTimer);
+                }}
+                onMouseDown={(e) => {
+                  const t = setTimeout(() => {
+                    setSelectedDayKey(getTodayKey());
+                    setShowHoursPopup(true);
+                  }, 500);
+                  e.currentTarget.dataset.pressTimer = t;
+                }}
+                onMouseUp={(e) => {
+                  clearTimeout(e.currentTarget.dataset.pressTimer);
+                }}
+                onMouseLeave={(e) => {
+                  clearTimeout(e.currentTarget.dataset.pressTimer);
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-white">Hold to see hours by day</span>
+                  <span className="text-xs" style={{ color: T.gold }}>Hold</span>
+                </div>
+              </div>
+              {!todayHours?.closed && lastEntryTime && (
+                <div className="mb-4 p-3 rounded-xl flex items-center gap-2"
+                  style={{ backgroundColor: 'rgba(245,158,11,0.1)', border: `1px solid rgba(245,158,11,0.3)` }}>
+                  <span className="text-sm">⚠️</span>
+                  <p className="text-sm text-white">
+                    <span className="font-semibold" style={{ color: T.gold }}>Last entry allowed before {formatTime12h(lastEntryTime)}</span> — Closing time may be different
+                  </p>
+                </div>
+              )}
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-sm text-white font-semibold">Today</span>
+                {todayHours?.closed ? (
+                  <span className="text-sm text-red-400">Closed</span>
+                ) : (
+                  <span className="text-sm text-white">
+                    {formatTime12h(todayHours?.open || '09:00')} - {formatTime12h(todayHours?.close || lastEntryTime || '22:30')}
+                    {cat === 'club' && !todayHours?.closed && lastEntryTime && (
+                      <span className="ml-2 text-xs" style={{ color: T.gold }}>• Last entry {formatTime12h(lastEntryTime)}</span>
+                    )}
+                  </span>
+                )}
+              </div>
+              <details className="group">
+                <summary className="cursor-pointer text-sm flex items-center justify-between py-2"
+                  style={{ color: '#bbb' }}>
+                  <span>View all days</span>
+                  <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+                </summary>
+                <div className="mt-2 space-y-2">
+                  {[
+                    { key: 'monday', label: 'Monday' },
+                    { key: 'tuesday', label: 'Tuesday' },
+                    { key: 'wednesday', label: 'Wednesday' },
+                    { key: 'thursday', label: 'Thursday' },
+                    { key: 'friday', label: 'Friday' },
+                    { key: 'saturday', label: 'Saturday' },
+                    { key: 'sunday', label: 'Sunday' },
+                  ].map((day) => {
+                    const h = venue.operatingHours?.[day.key];
+                    const isToday = day.key === todayKeyInit;
+                    return (
+                      <div key={day.key} className="flex items-center justify-between py-1.5">
+                        <span className={`text-sm ${isToday ? 'font-semibold text-white' : 'text-gray-400'}`}>
+                          {day.label}{isToday && ' (Today)'}
+                        </span>
+                        {h?.closed ? (
+                          <span className="text-sm text-red-400">Closed</span>
+                        ) : (
+                          <span className={`text-sm ${isToday ? 'text-white' : 'text-gray-300'}`}>
+                            {formatTime12h(h?.open || '09:00')} - {formatTime12h(h?.close || '22:30')}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            </div>
+          </section>
+        )}
 
         {/* ── Member Benefits at this Venue ─────────────── */}
         <section>
@@ -526,6 +675,64 @@ export const VenueDetailPage = () => {
       </div>
 
       <BottomNav />
+
+      {/* ════════════════════════════════════════════════════
+          HOURS POPUP (Apple Calendar Style)
+      ════════════════════════════════════════════════════ */}
+      {showHoursPopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+          style={{ backgroundColor: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}
+          onClick={() => setShowHoursPopup(false)}
+        >
+          <div
+            className="w-full sm:w-[380px] rounded-t-3xl sm:rounded-3xl overflow-hidden"
+            style={{ backgroundColor: T.card, border: `1px solid ${T.border}` }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-b" style={{ borderColor: T.border }}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-white font-semibold">Opening Hours</h3>
+                <button onClick={() => setShowHoursPopup(false)} className="text-sm" style={{ color: T.gold }}>Done</button>
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="flex gap-3">
+                <div className="w-1/2 max-h-[280px] overflow-y-auto no-scrollbar">
+                  {DAYS_LIST.map((day) => (
+                    <button
+                      key={day.key}
+                      onClick={() => setSelectedDayKey(day.key)}
+                      className="w-full text-left px-3 py-2 rounded-lg text-sm mb-1"
+                      style={selectedDayKey === day.key ? { backgroundColor: 'rgba(245,158,11,0.15)', color: T.gold } : { color: '#bbb' }}
+                    >
+                      {day.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="w-1/2 flex flex-col items-center justify-center text-center">
+                  {(() => {
+                    const h = venue.operatingHours?.[selectedDayKey];
+                    if (h?.closed) {
+                      return <p className="text-red-400 font-semibold">Closed</p>;
+                    }
+                    return (
+                      <div>
+                        <p className="text-white font-semibold text-lg mb-1">{formatTime12h(h?.open || '09:00')}</p>
+                        <p className="text-gray-500 text-xs mb-2">to</p>
+                        <p className="text-white font-semibold text-lg">{formatTime12h(h?.close || '22:30')}</p>
+                    {cat === 'club' && selectedDayKey === todayKeyInit && h?.close && (
+                      <p className="text-xs mt-3" style={{ color: T.gold }}>Last entry {formatTime12h(h.close)}</p>
+                    )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ════════════════════════════════════════════════════
           LIGHTBOX

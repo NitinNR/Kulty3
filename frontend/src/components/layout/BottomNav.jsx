@@ -1,5 +1,6 @@
 import { Compass, CalendarDays, Heart, CreditCard, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 
 const NAV_ITEMS = [
   { path: '/home',      icon: Compass,      label: 'Discover'   },
@@ -12,10 +13,10 @@ const NAV_ITEMS = [
 export const BottomNav = () => {
   const { pathname } = useLocation();
 
-  return (
+  return createPortal(
     <div
-      className="fixed md:hidden bottom-0 left-0 right-0 z-40"
-      style={{ backgroundColor: '#0d0d0d', borderTop: '1px solid rgba(255,255,255,0.08)' }}
+      className="fixed md:hidden bottom-0 left-0 right-0 z-50"
+      style={{ backgroundColor: '#0d0d0d', borderTop: '1px solid rgba(255,255,255,0.08)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <div className="flex">
         {NAV_ITEMS.map(({ path, icon: Icon, label }) => {
@@ -24,7 +25,7 @@ export const BottomNav = () => {
             <Link
               key={label}
               to={path}
-              className={`flex-1 flex flex-col items-center justify-center py-3 gap-1 transition ${
+              className={`flex-1 flex flex-col items-center justify-center py-2 gap-1 transition ${
                 active ? 'text-accent-500' : 'text-gray-600 hover:text-gray-400'
               }`}
             >
@@ -34,6 +35,7 @@ export const BottomNav = () => {
           );
         })}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
