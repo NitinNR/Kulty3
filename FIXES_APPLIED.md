@@ -1,5 +1,19 @@
 # 🔧 Fixes Applied
 
+## Mobile bottom navigation not sticking to the viewport
+
+### Problem
+On mobile, the bottom nav (`.fixed bottom-0`) appeared at the *end of the page content* instead of staying pinned to the bottom of the screen while scrolling. Root cause: the page transition wrapper (`frontend/src/App.jsx` → `.page-transition`) uses `animation: pageIn ... both`. With `fill-mode: both`, the finished animation leaves a non-`none` `transform` + `filter` on the wrapper. A non-`none` `transform`/`filter` on an ancestor establishes a containing block for `position: fixed` descendants, so the nav was positioned relative to the tall page wrapper (end of page) rather than the viewport.
+
+### Fix
+- **`frontend/src/index.css`** — changed the `to` keyframe of both `pageIn` and `pageInDetail` from `transform: translateY(0)` / `filter: blur(0)` to `transform: none` / `filter: none`, so no containing block lingers after the entrance animation.
+- **`frontend/src/components/layout/BottomNav.jsx`** — render the nav via `createPortal(..., document.body)` so it always mounts under `<body>`, immune to any transformed/filtered ancestor. Also raised to `z-50` and added `paddingBottom: env(safe-area-inset-bottom, 0px)` for notched devices.
+
+### Build Status
+Frontend-only; verified source changes.
+
+---
+
 ## Block member login for venue-partner accounts (`intentRole`)
 
 ### Problem
@@ -693,6 +707,27 @@ Added prominent display of venue opening hours and last entry time on the venue 
 ### Notes
 - The "last entry" is shown based on the venue's closing time, but clearly labeled as different from closing time to avoid confusion as requested
 - Display is in 12-hour AM/PM format
+
+---
+
+## Venue Card & Details - Hours Label + Collapsible + Long-Press Popup
+
+### Feature
+Added operating hours visibility on venue cards and enhanced details page with collapsible hours and Apple Calendar style long-press popup.
+
+### Changes
+
+**Frontend**
+- **`frontend/src/pages/user/HomePage.jsx` (VenueCard)**
+  - Added "Open • Last entry before X PM" or "Closed today" label on each venue card based on today's operating hours
+  - Shows today's open/close times below the label
+  - Defaults to 10:30 PM as closing/last entry if not set
+- **`frontend/src/pages/user/VenueDetailPage.jsx`**
+  - Opening Hours section now collapsible (click "View all days" to expand full week)
+  - Shows today's hours with last entry clearly indicated by default
+  - Added "Hold to see hours by day" row with long-press (500ms) to open Apple Calendar style popup
+  - Popup has scrollable day selector on left and time display on right, showing open/close times per selected day
+  - Hero badges also show "Last entry before X PM" / "Closed today"
 
 ### Build Status
 ✅ Frontend changes applied

@@ -50,6 +50,18 @@ const Skel = ({ w, h, rounded = 'rounded-xl', className = '' }) => (
     style={{ width: w, height: h, backgroundColor: T.cardLite }} />
 );
 
+const formatTime12hCard = (time24) => {
+  if (!time24) return '';
+  const [hStr, mStr] = time24.split(':');
+  let h = parseInt(hStr, 10);
+  const m = mStr || '00';
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+};
+
+const getTodayKeyCard = () => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
+
 const VenueCardSkeleton = () => (
   <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: T.card, border: `1px solid ${T.border}` }}>
     <Skel h="200px" rounded="rounded-none" className="w-full" />
@@ -73,6 +85,11 @@ const VenueCard = ({ venue, onClick }) => {
   const CatIcon = CATS.find((c) => c.value === cat)?.Icon || LayoutGrid;
   const rating  = stableRating(venue.name);
   const tags    = (venue.amenities || []).filter(Boolean).slice(0, 3);
+  const todayKey = getTodayKeyCard();
+  const todayHours = venue.operatingHours?.[todayKey];
+  const isClosedToday = todayHours?.closed;
+  const lastEntry = todayHours?.close || '22:30';
+  const isClub = venue.category?.toLowerCase() === 'club';
 
   return (
     <div
@@ -140,15 +157,22 @@ const VenueCard = ({ venue, onClick }) => {
           </div>
         )}
 
-        <div className="flex items-center justify-between mt-2 pt-2"
+        <div className="flex items-center justify-between mt-2 pt-2 gap-2"
           style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-          {venue.cashbackPercentage > 0 ? (
-            <span className="text-xs font-medium" style={{ color: T.gold }}>
-              {venue.cashbackPercentage}% cashback for members
-            </span>
-          ) : (
-            <span className="text-xs" style={{ color: T.dim }}>Member exclusive venue</span>
-          )}
+          <div className="flex-1 min-w-0">
+            {isClosedToday ? (
+              <span className="text-xs font-semibold" style={{ color: '#f87171' }}>Closed today</span>
+            ) : (
+              <span className="text-xs font-semibold" style={{ color: T.gold }}>
+                {isClub ? `Open • Last entry before ${formatTime12hCard(lastEntry)}` : 'Open'}
+              </span>
+            )}
+            {!isClosedToday && (
+              <p className="text-[10px] mt-0.5" style={{ color: T.dim }}>
+                {formatTime12hCard(todayHours?.open || '09:00')} - {formatTime12hCard(lastEntry)}
+              </p>
+            )}
+          </div>
           <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
             style={{ backgroundColor: T.cardLite }}>
             <ChevronRight className="w-3.5 h-3.5" style={{ color: '#666' }} />
@@ -217,7 +241,7 @@ const HeroSection = ({ venueTotal, eventTotal, onStartEarning, onExploreVenues }
           alt="Party and gathering"
           className="w-full h-full object-cover"
           loading="eager"
-          fetchpriority="high"
+          fetchPriority="high"
         />
       </div>
 
